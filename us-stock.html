@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Stock Local Tracker (THB)</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --green-bg: rgba(63,185,80,.14);
+    --red: #f85149;
+    --red-bg: rgba(248,81,73,.14);
+    --yellow: #d29922;
+    --yellow-bg: rgba(210,153,34,.14);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  button, input, select, textarea {
+    font: inherit; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; min-height: 40px;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  button {
+    cursor: pointer; background: var(--panel-2);
+    transition: .15s; white-space: nowrap; font-weight: 500;
+  }
+  button:hover { border-color: var(--accent); background: #232a35; }
+  button:active { transform: scale(0.98); }
+  button.primary { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
+  button.primary:hover { background: #388bfd; }
+  button.danger { color: var(--red); }
+  button.danger:hover { border-color: var(--red); background: var(--red-bg); }
+  button.sm { padding: 5px 10px; min-height: 32px; font-size: 12.5px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap { max-width: 1340px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+  .banner {
+    padding: 10px 14px; border-radius: var(--radius);
+    font-size: 12.5px; display: flex; gap: 10px; align-items: flex-start;
+    border: 1px solid var(--border);
+  }
+  .banner.warn { background: var(--yellow-bg); border-color: rgba(210,153,34,.5); color: #f2cc60; }
+  .banner.demo { background: var(--red-bg); border-color: rgba(248,81,73,.5); color: #ffa198; }
+
+  .topbar {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .brand h1 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--muted); margin-right: 5px; }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--yellow); }
+  .dot.err { background: var(--red); }
+  .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .tab {
+    background: var(--panel); border: 1px solid var(--border);
+    color: var(--muted); padding: 9px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; flex: 0 0 auto; min-height: 38px;
+  }
+  .tab.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel.active { display: flex; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 13px; }
+  .kpi .lbl { font-size: 11.5px; color: var(--muted); }
+  .kpi .val { font-size: 19px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+  .subtext { font-size: 11.5px; color: var(--muted); font-weight: 400; display: block; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.span-2 { grid-column: span 2; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+
+  .quick-add {
+    display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr auto; gap: 8px; align-items: end;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px;
+  }
+
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .neutral { color: var(--yellow); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .badge.buy { background: var(--green-bg); color: var(--green); border: 1px solid rgba(63,185,80,.4); }
+  .badge.acc { background: rgba(63,185,80,.08); color: #7ee787; border: 1px solid rgba(63,185,80,.28); }
+  .badge.hold { background: var(--yellow-bg); color: #e3b341; border: 1px solid rgba(210,153,34,.4); }
+  .badge.trim { background: rgba(248,81,73,.09); color: #ffa198; border: 1px solid rgba(248,81,73,.28); }
+  .badge.sell { background: var(--red-bg); color: var(--red); border: 1px solid rgba(248,81,73,.4); }
+  .badge.tag { background: rgba(88,166,255,.12); color: var(--accent); border: 1px solid rgba(88,166,255,.3); font-weight: 600; font-size: 11px; }
+  .badge.cache { background: rgba(139,148,158,.15); color: var(--muted); border: 1px solid var(--border); font-weight: 500; font-size: 10.5px; padding: 2px 7px; }
+  .badge.manual { background: rgba(163,113,247,.16); color: #d2a8ff; border: 1px solid rgba(163,113,247,.4); font-weight: 600; font-size: 10.5px; padding: 2px 7px; }
+  .badge.star { background: rgba(210,153,34,.18); color: #f2cc60; border: 1px solid rgba(210,153,34,.45); font-weight: 600; font-size: 10.5px; padding: 2px 6px; }
+
+  .desktop-list { display: block; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: middle; }
+  th { font-size: 11.5px; color: var(--muted); font-weight: 600; background: var(--panel-2); white-space: nowrap; }
+  th.left, td.left { text-align: left; }
+  tr.stock-row { cursor: pointer; }
+  tr.stock-row:hover td { background: rgba(88,166,255,.07); }
+  .m-card-toggle { cursor: pointer; }
+  .sym { font-weight: 700; font-size: 15px; }
+
+  .detail-row td { background: #11161d; text-align: left; padding: 14px; }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card-mini { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; font-size: 12.5px; }
+  .card-mini h4 { margin: 0 0 8px; font-size: 13px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .kv { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed rgba(48,54,61,.65); gap: 8px; }
+  .kv:last-child { border-bottom: none; }
+
+  .plan-box {
+    padding: 8px 10px; border-radius: 8px; background: var(--bg);
+    border: 1px solid var(--border); margin-bottom: 7px; font-size: 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .plan-box.hit { border-color: var(--green); background: var(--green-bg); }
+  .plan-box.stop { border-color: rgba(210,153,34,.55); background: var(--yellow-bg); }
+  .plan-box.stop-hit { border-color: var(--red); background: var(--red-bg); }
+  .plan-alert {
+    padding: 8px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    margin-bottom: 8px; border: 1px solid var(--border); background: var(--panel-2);
+  }
+  .plan-alert.hit { background: var(--green-bg); border-color: rgba(63,185,80,.5); color: #7ee787; }
+  .plan-alert.warn { background: var(--red-bg); border-color: rgba(248,81,73,.5); color: #ffa198; }
+
+  .news-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 7px; }
+  .news-list li { padding: 7px 9px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); font-size: 12px; }
+  .news-list .ndate { font-size: 11px; color: var(--muted); margin-top: 2px; display: block; }
+  svg.chart { width: 100%; height: 120px; display: block; background: #0d1117; border: 1px solid var(--border); border-radius: 7px; }
+
+  .mobile-list { display: none; flex-direction: column; gap: 10px; }
+  .m-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .m-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .m-price { text-align: right; font-variant-numeric: tabular-nums; }
+  .m-price strong { font-size: 18px; display: block; }
+  .m-zones {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .m-zones .z-lbl { font-size: 10.5px; color: var(--muted); display: block; }
+  .m-zones .z-val { font-size: 12px; font-weight: 700; }
+  .m-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+  .guide-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .step-box { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; }
+  .step-num {
+    display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center;
+    border-radius: 50%; background: #1f6feb; color: #fff; font-size: 12px; font-weight: 700; margin-right: 6px;
+  }
+  .step-box h3 { margin: 0 0 6px; font-size: 13.5px; display: flex; align-items: center; }
+  .step-box p { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 99;
+    background: var(--panel-2); border: 1px solid var(--border);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); display: none; max-width: calc(100vw - 24px); text-align: center;
+  }
+  .toast.show { display: block; }
+
+  @media (max-width: 960px) {
+    .desktop-list { display: none; }
+    .mobile-list { display: flex; }
+    .quick-add { grid-template-columns: 1fr 1fr; }
+    .quick-add button { grid-column: span 2; }
+    .field.span-2 { grid-column: span 1; }
+    input, select, textarea { font-size: 16px; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 8px; gap: 10px; }
+    .topbar { padding: 11px; }
+    .brand h1 { font-size: 17px; }
+    .top-actions { width: 100%; }
+    .top-actions button { flex: 1; font-size: 13px; }
+    .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kpi .val { font-size: 16px; }
+    .m-zones { grid-template-columns: 1fr 1fr; }
+    .m-zones .z-sl { grid-column: span 2; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner warn">
+    <span>⚠️</span>
+    <div><strong>คำเตือน: ไม่ใช่คำแนะนำการลงทุน</strong> — สัญญาณซื้อ/ขาย ราคาควรเข้า/ออก และแผนแบ่งขายทำกำไรเป็นขั้น ๆ (+10% / +20% / +35% และ Stop-Loss -8%) เป็นสูตรวินัยการลงทุนเบื้องต้นเพื่อประกอบการตัดสินใจเท่านั้น ผู้ลงทุนควรพิจารณาความเสี่ยงที่รับได้ด้วยตนเอง</div>
+  </div>
+
+  <div class="banner demo" id="demoBanner" style="display:none;">
+    <span>🚨</span>
+    <div>
+      <strong>ยังเป็นโหมดจำลอง (ราคาสมมติ)</strong> — คุณสามารถ <strong>กรอกราคาปัจจุบันเอง</strong> ในแต่ละหุ้นได้ทันที หรือไปที่แท็บ <strong>“⚙️ ตั้งค่า API”</strong> ใส่ API Key ฟรีจาก <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a> เพื่อดึงราคาและข่าวจริงล่าสุด
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="brand">
+      <h1>🇺🇸 หุ้นสหรัฐ (แผนเข้า-ออก &amp; เงินไทย ฿)</h1>
+      <div class="meta">
+        <span id="statusBadge"><span class="dot"></span>พร้อมใช้งาน</span>
+        <span id="marketBadge" class="badge cache">-</span>
+        <span>อัปเดต: <strong id="lastUpdated">-</strong></span>
+        <span>รีเฟรชถัดไป: <strong id="countdown">ปิด</strong></span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="primary" id="btnRefresh">↻ รีเฟรชราคา</button>
+      <button id="btnToggleAuto">▶ อัตโนมัติ</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="tab-watch">📈 Watchlist &amp; แผนขาย</button>
+    <button class="tab" data-tab="tab-api">⚙️ ตั้งค่า API &amp; สำรอง</button>
+    <button class="tab" data-tab="tab-guide">❓ กฎแบ่งขาย</button>
+  </div>
+
+  <!-- TAB 1: WATCHLIST -->
+  <div class="tab-panel active" id="tab-watch">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="quick-add">
+      <div class="field">
+        <label for="newSymbol">ชื่อย่อหุ้น (Ticker)</label>
+        <input type="text" id="newSymbol" placeholder="เช่น NVDA, AAPL" style="text-transform:uppercase;">
+      </div>
+      <div class="field">
+        <label for="newShares">จำนวนหุ้นที่ถือ</label>
+        <input type="number" id="newShares" min="0" step="0.0001" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="newAvgCost">ราคาที่ซื้อ ($)</label>
+        <input type="number" id="newAvgCost" min="0" step="0.01" placeholder="เช่น 120.50">
+      </div>
+      <div class="field">
+        <label for="newManualPrice">ราคาปัจจุบันเอง ($)</label>
+        <input type="number" id="newManualPrice" min="0" step="0.01" placeholder="เว้นว่าง=ดึง API">
+      </div>
+      <button class="primary" id="btnAddStock">+ เพิ่มหุ้น</button>
+    </div>
+
+    <div class="desktop-list panel" style="padding:0; overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th class="left">หุ้น</th>
+            <th>ราคาปัจจุบัน</th>
+            <th>ราคาที่ซื้อ</th>
+            <th>ถือ / กำไรขาดทุน (฿)</th>
+            <th>คำแนะนำตอนนี้</th>
+            <th>ราคาควรเข้า</th>
+            <th>ราคาควรขาย (TP)</th>
+            <th>ขาดทุน (-8%)</th>
+            <th>คาดการณ์ 30 วัน</th>
+            <th>แหล่ง/เวลา</th>
+            <th>จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="watchlistBody"></tbody>
+      </table>
+    </div>
+
+    <div class="mobile-list" id="mobileList"></div>
+  </div>
+
+  <!-- TAB 2: API SETTINGS & BACKUP -->
+  <div class="tab-panel" id="tab-api">
+    <div class="panel">
+      <h2>ตั้งค่า REST API (ราคา &amp; ข่าวล่าสุด) <span class="badge tag" id="providerBadge">demo</span></h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="provider">ผู้ให้บริการข้อมูล</label>
+          <select id="provider">
+            <option value="finnhub">Finnhub (แนะนำ — ได้ทั้งราคาและข่าว)</option>
+            <option value="twelvedata">Twelve Data (Quote + ประวัติรายวัน)</option>
+            <option value="alphavantage">Alpha Vantage (Quote + ประวัติรายวัน)</option>
+            <option value="custom">Custom REST URL</option>
+            <option value="demo">โหมดจำลอง (ราคาสมมติสำหรับทดสอบ)</option>
+          </select>
+        </div>
+        <div class="field span-2">
+          <label for="apiKey">API Key <span id="apiSavedBadge" class="up" style="font-weight:600;"></span></label>
+          <input type="password" id="apiKey" placeholder="วาง API Key ที่สมัครมา เช่น cxxxxx..." autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="intervalSec">อัปเดตอัตโนมัติทุก (วินาที)</label>
+          <input type="number" id="intervalSec" min="0" step="1" value="60">
+        </div>
+        <div class="field">
+          <label for="cacheTtlSec">อายุแคชราคา (วินาที)</label>
+          <input type="number" id="cacheTtlSec" min="0" step="1" value="30">
+        </div>
+        <div class="field">
+          <label for="fxRate">เรทเงินไทย (บาท / 1 USD)</label>
+          <input type="number" id="fxRate" min="1" step="0.1" value="35">
+        </div>
+      </div>
+      <div class="form-grid" id="customUrlRow" style="margin-top:10px; display:none;">
+        <div class="field span-2">
+          <label for="customUrl">URL Template (ใช้ <code>{SYMBOL}</code> และ <code>{KEY}</code>)</label>
+          <input type="text" id="customUrl" placeholder="https://api.example.com/quote?symbol={SYMBOL}&amp;apikey={KEY}">
+        </div>
+      </div>
+      <div class="pill-row">
+        <button class="primary" id="btnSaveApi">บันทึกและดึงราคาจริง</button>
+        <button id="btnToggleKey">แสดง/ซ่อน Key</button>
+        <button id="btnFetchNews">ดึงข่าวล่าสุดทุกตัว (Finnhub)</button>
+        <button id="btnFetchHistory">ดึงประวัติรายวัน (ทำนายราคา/RSI)</button>
+      </div>
+      <div class="hint">
+        • สมัคร Finnhub ฟรีได้ที่ <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io</a><br>
+        • หากต้องการฝัง API Key ถาวรในไฟล์ ให้ใส่ในตัวแปร <code>EMBEDDED_API_KEY</code> ด้านบนของโค้ด
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>สำรอง &amp; ย้ายข้อมูล (JSON) <span class="subtext">ใช้ย้าย Watchlist ข้ามคอม–มือถือ</span></h2>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="chkExportKey" style="min-height:auto;width:16px;height:16px;">
+        รวม API Key ในไฟล์ส่งออก JSON (เฉพาะใช้ส่วนตัว <strong>อย่าแชร์ไฟล์ให้คนอื่น</strong>)
+      </label>
+      <div class="pill-row">
+        <button class="primary" id="btnExport">↓ ส่งออก JSON</button>
+        <button id="btnImport">↑ นำเข้า JSON</button>
+        <button class="danger" id="btnClearCache">ล้างแคชราคา/ข่าว</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: GUIDE -->
+  <div class="tab-panel" id="tab-guide">
+    <div class="panel">
+      <h2>กฎแบ่งขายทำกำไร &amp; คุมความเสี่ยง (สูตรมาตรฐาน)</h2>
+      <div class="guide-steps">
+        <div class="step-box">
+          <h3><span class="step-num">1</span>กำไร +10% → ขาย 25%</h3>
+          <p>ล็อกกำไรก้อนแรกออกมาก่อน ช่วยลดความกดดันและมีเงินสดกลับเข้าพอร์ต ถ้าราคาขึ้นต่อยังเหลือหุ้นอีก 75% ให้วิ่ง</p>
+        </div>
+        <div class="step-box">
+          <h3><span class="step-num">2</span>กำไร +20% → ขาย 35%</h3>
+          <p>เก็บกำไรรอบกลางเพิ่มอีก 35% (รวมขายไปแล้ว 60%) และแนะนำขยับ Stop-Loss มาที่ราคาทุนเพื่อให้ไม้นี้ไม่ขาดทุนแน่นอน</p>
+        </div>
+        <div class="step-box">
+          <h3><span class="step-num">3</span>กำไร +35% → ขาย 40% ที่เหลือ</h3>
+          <p>ปิดทำกำไรครบ 100% หรือถ้ายังอยากถือยาวให้ตั้ง <strong>Trailing Stop</strong> ต่ำกว่าจุดสูงสุดล่าสุด 8–10% เพื่อรันเทรนด์</p>
+        </div>
+        <div class="step-box">
+          <h3><span class="step-num">4</span>ขาดทุน -8% → ระวังขาดทุน</h3>
+          <p>ถ้าราคาหลุดต่ำกว่าราคาซื้อ -8% (หรือหลุดแนว Stop-Loss ที่คำนวณจากกราฟ) ให้ระวังความเสี่ยงขาดทุนเพิ่มเติม</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE = {
+    state: 'us_stock_local_state_v2',
+    legacyState: 'us_stock_local_state_v1',
+    cache: 'us_stock_local_cache_v1',
+    history: 'us_stock_local_history_v1',
+    news: 'us_stock_local_news_v1',
+    apiKey: 'us_stock_local_api_key_v1',
+    apiCfg: 'us_stock_local_api_cfg_v1'
+  };
+
+  // แผนแบ่งขายทำกำไรมาตรฐาน (รวมขายออก 100%)
+  const PROFIT_TIERS = [
+    { gainPct: 10, sellPct: 25, label: 'ไม้ 1 (+10%)' },
+    { gainPct: 20, sellPct: 35, label: 'ไม้ 2 (+20%)' },
+    { gainPct: 35, sellPct: 40, label: 'ไม้ 3 (+35%)' }
+  ];
+  const STOP_LOSS_PCT = -8;
+
+  const DEFAULT_STATE = {
+    budget: { totalThb: 350000, cashThb: 140000, fxThbPerUsd: 35.0, riskPct: 1.5, maxAllocPct: 20 },
+    watchlist: [
+      { symbol: 'AAPL', shares: 0, avgCost: 0, manualPrice: null, targetBuy: null, targetSell: null, note: '' },
+      { symbol: 'MSFT', shares: 0, avgCost: 0, manualPrice: null, targetBuy: null, targetSell: null, note: '' },
+      { symbol: 'NVDA', shares: 0, avgCost: 0, manualPrice: null, targetBuy: null, targetSell: null, note: '' },
+      { symbol: 'GOOGL', shares: 0, avgCost: 0, manualPrice: null, targetBuy: null, targetSell: null, note: '' },
+      { symbol: 'SPY', shares: 0, avgCost: 0, manualPrice: null, targetBuy: null, targetSell: null, note: '' }
+    ],
+    lastUpdated: null
+  };
+
+  // ถ้าอยากฝัง API Key ถาวรไว้ในไฟล์นี้เลย (สำหรับใช้คนเดียวในเครื่อง) ให้วาง Key ระหว่างเครื่องหมาย '...' ด้านล่าง:
+  const EMBEDDED_API_KEY = '';
+  const DEFAULT_API_CFG = { provider: EMBEDDED_API_KEY ? 'finnhub' : 'demo', intervalSec: 60, cacheTtlSec: 30, customUrl: '' };
+
+  let state = loadState();
+  let priceCache = loadJson(STORAGE.cache, {});
+  let historyCache = loadJson(STORAGE.history, {});
+  let newsCache = loadJson(STORAGE.news, {});
+  let apiCfg = { ...DEFAULT_API_CFG, ...loadJson(STORAGE.apiCfg, {}) };
+  let apiKey = localStorage.getItem(STORAGE.apiKey) || EMBEDDED_API_KEY || '';
+
+  let autoTimer = null, countdownTimer = null, autoRunning = false, nextRunAt = null, isFetching = false;
+  let expandedSymbols = new Set();
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return structuredClone(fallback);
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : structuredClone(fallback);
+    } catch { return structuredClone(fallback); }
+  }
+
+  function loadState() {
+    const v2 = loadJson(STORAGE.state, null);
+    if (v2 && v2.budget && Array.isArray(v2.watchlist)) return v2;
+    const v1 = loadJson(STORAGE.legacyState, null);
+    if (v1 && v1.budget && Array.isArray(v1.watchlist)) {
+      const fx = Number(v1.budget.fxThbPerUsd) || 35;
+      return {
+        budget: {
+          totalThb: Math.round((Number(v1.budget.totalUsd) || 10000) * fx),
+          cashThb: Math.round((Number(v1.budget.cashUsd) || 4000) * fx),
+          fxThbPerUsd: fx,
+          riskPct: Number(v1.budget.riskPct) || 1.5,
+          maxAllocPct: Number(v1.budget.maxAllocPct) || 20
+        },
+        watchlist: v1.watchlist.map(x => ({
+          symbol: x.symbol, shares: +x.shares || 0, avgCost: +x.avgCost || 0,
+          manualPrice: x.manualPrice ? +x.manualPrice : null,
+          targetBuy: x.targetBuy ? +x.targetBuy : null,
+          targetSell: x.targetSell ? +x.targetSell : null,
+          note: x.note || ''
+        })),
+        lastUpdated: v1.lastUpdated || null
+      };
+    }
+    return structuredClone(DEFAULT_STATE);
+  }
+
+  function saveState() { localStorage.setItem(STORAGE.state, JSON.stringify(state)); }
+  function saveCache() { localStorage.setItem(STORAGE.cache, JSON.stringify(priceCache)); }
+  function saveHistory() { localStorage.setItem(STORAGE.history, JSON.stringify(historyCache)); }
+  function saveNews() { localStorage.setItem(STORAGE.news, JSON.stringify(newsCache)); }
+  function saveApiCfg() { localStorage.setItem(STORAGE.apiCfg, JSON.stringify(apiCfg)); }
+  function fxRate() { return Math.max(1, Number(state.budget.fxThbPerUsd) || 35); }
+
+  function toast(msg, isError = false) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.borderColor = isError ? 'var(--red)' : 'var(--border)';
+    el.style.color = isError ? '#ffa198' : 'var(--text)';
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 3800);
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function setStatus(level, text) {
+    const cls = level === 'ok' ? 'ok' : level === 'warn' ? 'warn' : level === 'err' ? 'err' : '';
+    $('statusBadge').innerHTML = `<span class="dot ${cls}"></span>${escapeHtml(text)}`;
+  }
+  function fmtThb(n, d = 0) { return Number.isFinite(n) ? '฿' + n.toLocaleString('th-TH', { minimumFractionDigits: d, maximumFractionDigits: d }) : '-'; }
+  function fmtUsd(n, d = 2) { return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '-'; }
+  function fmtNum(n, d = 2) { return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '-'; }
+  function fmtPct(n) { return Number.isFinite(n) ? (n >= 0 ? '+' : '') + n.toFixed(2) + '%' : '-'; }
+  function fmtTime(isoOrMs) {
+    if (!isoOrMs) return '-';
+    const d = new Date(isoOrMs);
+    return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString('th-TH', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  }
+  function fmtShortTime(ms) { return ms ? new Date(ms).toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '-'; }
+
+  function getUsMarketStatus() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date());
+      const get = (t) => parts.find(p => p.type === t)?.value || '';
+      const day = get('weekday'), mins = (Number(get('hour')) % 24) * 60 + Number(get('minute'));
+      if (day === 'Sat' || day === 'Sun') return { text: 'ตลาดสหรัฐปิด (วันหยุด)', cls: 'cache' };
+      if (mins >= 570 && mins < 960) return { text: 'ตลาดสหรัฐเปิด', cls: 'buy' };
+      if (mins >= 240 && mins < 570) return { text: 'Pre-Market', cls: 'hold' };
+      if (mins >= 960 && mins < 1200) return { text: 'After-Hours', cls: 'hold' };
+      return { text: 'ตลาดสหรัฐปิด', cls: 'cache' };
+    } catch { return { text: '-', cls: 'cache' }; }
+  }
+
+  /* Technical Indicators */
+  function sma(arr, period) {
+    if (arr.length < period) return null;
+    let sum = 0; for (let i = arr.length - period; i < arr.length; i++) sum += arr[i];
+    return sum / period;
+  }
+  function stdDev(arr, period, mean) {
+    if (arr.length < period || mean === null) return null;
+    let sq = 0; for (let i = arr.length - period; i < arr.length; i++) { const d = arr[i] - mean; sq += d * d; }
+    return Math.sqrt(sq / period);
+  }
+  function emaSeries(arr, period) {
+    if (arr.length < period) return [];
+    const k = 2 / (period + 1), out = [];
+    let sum = 0; for (let i = 0; i < period; i++) sum += arr[i];
+    let prev = sum / period; out.push(prev);
+    for (let i = period; i < arr.length; i++) { prev = arr[i] * k + prev * (1 - k); out.push(prev); }
+    return out;
+  }
+  function rsiWilder(closes, period = 14) {
+    if (closes.length <= period) return null;
+    let gain = 0, loss = 0;
+    for (let i = 1; i <= period; i++) { const ch = closes[i] - closes[i - 1]; if (ch > 0) gain += ch; else loss -= ch; }
+    let avgGain = gain / period, avgLoss = loss / period;
+    for (let i = period + 1; i < closes.length; i++) {
+      const ch = closes[i] - closes[i - 1];
+      avgGain = (avgGain * (period - 1) + (ch > 0 ? ch : 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + (ch < 0 ? -ch : 0)) / period;
+    }
+    return avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+  }
+  function macdCalc(closes) {
+    if (closes.length < 35) return null;
+    const e12 = emaSeries(closes, 12), e26 = emaSeries(closes, 26), off = e12.length - e26.length;
+    const line = e26.map((v, i) => e12[i + off] - v);
+    if (line.length < 9) return null;
+    const sig = emaSeries(line, 9), m = line[line.length - 1], s = sig[sig.length - 1];
+    return { macd: m, signal: s, hist: m - s, prevHist: line[line.length - 2] - sig[sig.length - 2] };
+  }
+  function atrCalc(bars, period = 14) {
+    if (!bars || bars.length <= period) return null;
+    const trs = [];
+    for (let i = 1; i < bars.length; i++) {
+      const h = bars[i].h ?? bars[i].c, l = bars[i].l ?? bars[i].c, pc = bars[i - 1].c;
+      trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+    }
+    let atr = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    for (let i = period; i < trs.length; i++) atr = (atr * (period - 1) + trs[i]) / period;
+    return atr;
+  }
+
+  function buildProfitPlan(item, currentPrice) {
+    const hasCost = item.avgCost > 0;
+    const basePrice = hasCost ? item.avgCost : currentPrice;
+    if (!Number.isFinite(basePrice) || basePrice <= 0) {
+      return { hasCost: false, basePrice: null, gainPct: 0, tiers: [], stopPrice: null, stopHit: false, actionText: 'ยังไม่มีราคา', actionTone: '' };
+    }
+    const gainPct = hasCost && Number.isFinite(currentPrice) ? ((currentPrice - item.avgCost) / item.avgCost) * 100 : 0;
+    const tiers = PROFIT_TIERS.map(t => {
+      const targetPrice = basePrice * (1 + t.gainPct / 100);
+      const sellShares = item.shares > 0 ? +(item.shares * (t.sellPct / 100)).toFixed(4) : null;
+      const reached = hasCost && Number.isFinite(currentPrice) && gainPct >= t.gainPct;
+      return { ...t, targetPrice, sellShares, reached };
+    });
+    const stopPrice = basePrice * (1 + STOP_LOSS_PCT / 100);
+    const stopHit = hasCost && Number.isFinite(currentPrice) && gainPct <= STOP_LOSS_PCT;
+
+    let actionText = 'ถือรอดูตามแผน', actionTone = '';
+    if (!hasCost) {
+      actionText = 'คำนวณจำลองจากราคาปัจจุบัน (กรอกราคาที่ซื้อเพื่อคำนวณจริง)';
+    } else if (stopHit) {
+      actionText = `ขาดทุน ${fmtPct(gainPct)} (ถึงจุด -8%) → ระวังขาดทุนเพิ่มเติม`;
+      actionTone = 'warn';
+    } else if (gainPct >= 35) {
+      actionText = `กำไร ${fmtPct(gainPct)} (ถึงเป้า +35%) → แนะนำขายส่วนที่เหลือ 40% หรือตั้ง Trailing Stop`;
+      actionTone = 'hit';
+    } else if (gainPct >= 20) {
+      actionText = `กำไร ${fmtPct(gainPct)} (ถึงเป้า +20%) → แนะนำแบ่งขาย 35% และเลื่อน Stop-Loss มาที่ทุน`;
+      actionTone = 'hit';
+    } else if (gainPct >= 10) {
+      actionText = `กำไร ${fmtPct(gainPct)} (ถึงเป้า +10%) → แนะนำแบ่งขาย 25% ล็อกกำไรก้อนแรก`;
+      actionTone = 'hit';
+    } else if (gainPct > 0) {
+      actionText = `กำไร ${fmtPct(gainPct)} → ยังไม่ถึงเป้าไม้แรก (+10% ที่ ${fmtUsd(tiers[0].targetPrice)})`;
+    } else {
+      actionText = `ติดลบ ${fmtPct(gainPct)} → จุด Stop-Loss -8% อยู่ที่ ${fmtUsd(stopPrice)}`;
+    }
+
+    return { hasCost, basePrice, gainPct, tiers, stopPrice, stopHit, actionText, actionTone };
+  }
+
+  function buildDipBuyPlan(item, closes, currentPrice) {
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) return null;
+    const isQuality = Boolean(item.isQuality);
+    const refPool = closes.filter(Number.isFinite).slice(-60);
+    const refHigh = Math.max(currentPrice, ...(refPool.length ? refPool : [currentPrice]));
+    const dropPct = refHigh > 0 ? ((currentPrice - refHigh) / refHigh) * 100 : 0;
+
+    // หุ้นแกร่ง/เงินสดดี ใช้โซนย่อตื้นกว่า; หุ้นทั่วไปรอส่วนลดลึกกว่า
+    const rules = isQuality
+      ? [
+          { pct: -5, allocPct: 30, label: 'ช้อนไม้ 1 (ย่อ -5%)' },
+          { pct: -10, allocPct: 40, label: 'ช้อนไม้ 2 (ย่อ -10%)' },
+          { pct: -15, allocPct: 30, label: 'ช้อนไม้ 3 (ย่อ -15%)' }
+        ]
+      : [
+          { pct: -8, allocPct: 25, label: 'ช้อนไม้ 1 (ย่อ -8%)' },
+          { pct: -15, allocPct: 35, label: 'ช้อนไม้ 2 (ย่อ -15%)' },
+          { pct: -22, allocPct: 40, label: 'ช้อนไม้ 3 (ย่อ -22%)' }
+        ];
+
+    const tiers = rules.map(r => {
+      const price = Math.max(0.01, refHigh * (1 + r.pct / 100));
+      const reached = currentPrice <= price;
+      return { ...r, price, reached };
+    });
+
+    const hitCount = tiers.filter(t => t.reached).length;
+    let statusText = `ห่างจากจุดสูงสุดล่าสุด (${fmtUsd(refHigh)}) ${fmtPct(dropPct)}`;
+    let tone = '';
+    if (hitCount >= 3) { statusText = `ตกแรง ${fmtPct(dropPct)} → ถึงโซนช้อนไม้ 3 (โซนถูกสุดตามแผน)`; tone = 'hit'; }
+    else if (hitCount === 2) { statusText = `ย่อแล้ว ${fmtPct(dropPct)} → ถึงโซนช้อนไม้ 2 (ทยอยเก็บเพิ่มได้)`; tone = 'hit'; }
+    else if (hitCount === 1) { statusText = `ย่อแล้ว ${fmtPct(dropPct)} → ถึงโซนช้อนไม้ 1 (${isQuality ? 'หุ้นแกร่งน่าสนใจ' : 'เริ่มทยอยดู'})`; tone = 'hit'; }
+
+    return { isQuality, refHigh, dropPct, tiers, statusText, tone };
+  }
+
+  function buildForecast(closes, currentPrice) {
+    if (!Number.isFinite(currentPrice) || currentPrice <= 0) return null;
+    const data = closes.filter(Number.isFinite).slice(-60);
+    let mu = 0.0003, sigma = 0.02, hasHistory = false, trendLabel = 'กลาง (ข้อมูลน้อย)';
+    if (data.length >= 6) {
+      hasHistory = true;
+      const rets = [];
+      for (let i = 1; i < data.length; i++) {
+        if (data[i - 1] > 0 && data[i] > 0) rets.push(Math.log(data[i] / data[i - 1]));
+      }
+      if (rets.length >= 5) {
+        const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+        const variance = rets.reduce((a, r) => a + (r - mean) ** 2, 0) / rets.length;
+        mu = Math.max(-0.006, Math.min(0.006, mean));
+        sigma = Math.max(0.008, Math.min(0.06, Math.sqrt(variance)));
+      }
+      // Blend slightly with recent linear regression slope for stability
+      const seg = data.slice(-Math.min(30, data.length));
+      const n = seg.length;
+      if (n >= 5) {
+        const mx = (n - 1) / 2, my = seg.reduce((a, b) => a + b, 0) / n;
+        let num = 0, den = 0;
+        for (let i = 0; i < n; i++) { num += (i - mx) * (seg[i] - my); den += (i - mx) ** 2; }
+        const slopeRel = den > 0 && my > 0 ? (num / den) / my : 0;
+        const regDrift = Math.max(-0.005, Math.min(0.005, slopeRel));
+        mu = (mu * 0.6) + (regDrift * 0.4);
+      }
+      trendLabel = mu > 0.0012 ? 'แนวโน้มขาขึ้น' : mu < -0.0012 ? 'แนวโน้มขาลง' : 'ไซด์เวย์/กลาง';
+    }
+    const horizons = [
+      { label: '7 วัน', days: 5 },
+      { label: '30 วัน', days: 21 },
+      { label: '90 วัน', days: 63 }
+    ].map(h => {
+      const base = Math.max(0.01, currentPrice * Math.exp(mu * h.days));
+      const bull = Math.max(0.01, currentPrice * Math.exp(mu * h.days + sigma * Math.sqrt(h.days)));
+      const bear = Math.max(0.01, currentPrice * Math.exp(mu * h.days - sigma * Math.sqrt(h.days)));
+      const basePct = ((base - currentPrice) / currentPrice) * 100;
+      return { ...h, base, bull, bear, basePct };
+    });
+    return { hasHistory, mu, sigma, trendLabel, horizons, dataCount: data.length };
+  }
+
+  function analyzeStock(item) {
+    const sym = item.symbol, q = priceCache[sym] || null;
+    const hasManual = Number.isFinite(item.manualPrice) && item.manualPrice > 0;
+    const bars = Array.isArray(historyCache[sym]?.bars) ? historyCache[sym].bars.slice() : [];
+    const price = hasManual ? item.manualPrice : (q?.price ?? (bars.length ? bars[bars.length - 1].c : null));
+    const priceSource = hasManual ? 'manual' : (q?.source || null);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      return {
+        symbol: sym, price: null, priceSource: null, score: 0, label: 'รอข้อมูล', cls: 'hold',
+        buyZone: null, sellZone: null, stopLoss: null, qtyRec: 0, allocRecUsd: 0,
+        rsi: null, sma20: null, sma50: null, macd: null, barsCount: bars.length, closes: [],
+        plan: buildProfitPlan(item, null), forecast: null
+      };
+    }
+
+    const closes = bars.map(b => b.c).filter(Number.isFinite);
+    if (closes.length === 0 || Math.abs(closes[closes.length - 1] - price) > price * 0.0001) closes.push(price);
+
+    const rsi = rsiWilder(closes, 14), sma20 = sma(closes, 20), sma50 = sma(closes, 50);
+    const sd20 = stdDev(closes, 20, sma20);
+    const bbUpper = (sma20 !== null && sd20 !== null) ? sma20 + 2 * sd20 : null;
+    const bbLower = (sma20 !== null && sd20 !== null) ? Math.max(0.01, sma20 - 2 * sd20) : null;
+    const macd = macdCalc(closes), atr = atrCalc(bars, 14);
+    const plan = buildProfitPlan(item, price);
+
+    let score = 0;
+    if (item.targetBuy && price <= item.targetBuy) score += 35;
+    if (item.targetSell && price >= item.targetSell) score -= 35;
+    if (rsi !== null) {
+      if (rsi <= 30) score += 30; else if (rsi <= 40) score += 16;
+      else if (rsi >= 70) score -= 30; else if (rsi >= 60) score -= 14;
+    }
+    if (sma20 !== null && sma50 !== null) {
+      if (price > sma20 && sma20 > sma50) score += 18;
+      else if (price < sma20 && sma20 < sma50) score -= 18;
+      else if (price > sma50) score += 8; else score -= 8;
+    }
+    if (bbLower !== null && bbUpper !== null) {
+      const pos = (price - bbLower) / Math.max(0.0001, bbUpper - bbLower);
+      if (price <= bbLower) score += 20; else if (pos <= 0.25) score += 10;
+      else if (price >= bbUpper) score -= 20; else if (pos >= 0.75) score -= 10;
+    }
+    if (macd !== null) {
+      if (macd.hist > 0 && macd.prevHist <= 0) score += 20;
+      else if (macd.hist < 0 && macd.prevHist >= 0) score -= 20;
+      else if (macd.hist > 0) score += 8; else score -= 8;
+    }
+
+    score = Math.max(-100, Math.min(100, Math.round(score)));
+    let label = 'ถือ/รอ', cls = 'hold';
+    if (plan.hasCost && plan.stopHit) { label = 'ขาดทุน -8%'; cls = 'sell'; }
+    else if (plan.hasCost && plan.gainPct >= 20) { label = 'แบ่งขาย 35%'; cls = 'sell'; }
+    else if (plan.hasCost && plan.gainPct >= 10) { label = 'แบ่งขาย 25%'; cls = 'trim'; }
+    else if (score >= 40) { label = 'น่าซื้อ'; cls = 'buy'; }
+    else if (score >= 18) { label = 'ทยอยซื้อ'; cls = 'acc'; }
+    else if (score <= -40) { label = 'ควรขาย'; cls = 'sell'; }
+    else if (score <= -18) { label = 'ทยอยขาย'; cls = 'trim'; }
+
+    const vol = atr ?? price * 0.025;
+    const buyLow = item.targetBuy ? item.targetBuy * 0.985 : (bbLower ?? (sma20 ? sma20 * 0.96 : price - 1.2 * vol));
+    const buyHigh = item.targetBuy ? item.targetBuy * 1.005 : (sma20 ? Math.min(sma20, price) : price - 0.3 * vol);
+    const sellLow = item.targetSell ? item.targetSell * 0.99 : (plan.hasCost ? plan.tiers[0].targetPrice : (bbUpper ?? (price + 2.0 * vol)));
+    const sellHigh = item.targetSell ? item.targetSell * 1.02 : (plan.hasCost ? plan.tiers[2].targetPrice : (bbUpper ? bbUpper + vol : price + 3.0 * vol));
+    const stopLoss = plan.hasCost ? plan.stopPrice : Math.max(0.01, Math.min(price, buyHigh) - 1.8 * vol);
+
+    const fx = fxRate(), totalUsd = state.budget.totalThb / fx, cashUsd = state.budget.cashThb / fx;
+    const maxRiskUsd = totalUsd * (state.budget.riskPct / 100);
+    const maxAllocUsd = Math.min(cashUsd, totalUsd * (state.budget.maxAllocPct / 100));
+    const riskPerShare = Math.max(price * 0.01, price - stopLoss);
+    const qtyRec = Math.max(0, Math.floor(Math.min(maxRiskUsd / riskPerShare, maxAllocUsd / price) * 100) / 100);
+
+    const forecast = buildForecast(closes, price);
+    const dipPlan = buildDipBuyPlan(item, closes, price);
+    return {
+      symbol: sym, price, priceSource, score, label, cls,
+      buyZone: [Math.max(0.01, Math.min(buyLow, buyHigh)), Math.max(0.01, Math.max(buyLow, buyHigh))],
+      sellZone: [Math.max(0.01, Math.min(sellLow, sellHigh)), Math.max(0.01, Math.max(sellLow, sellHigh))],
+      stopLoss, qtyRec, allocRecUsd: qtyRec * price,
+      rsi, sma20, sma50, macd, barsCount: closes.length, closes, plan, forecast, dipPlan
+    };
+  }
+
+  function recordIntradayPoint(symbol, price) {
+    if (!Number.isFinite(price) || price <= 0) return;
+    if (!historyCache[symbol]) historyCache[symbol] = { source: 'local', updatedAt: Date.now(), bars: [] };
+    const bars = historyCache[symbol].bars, today = new Date().toISOString().slice(0, 10), last = bars[bars.length - 1];
+    if (last && last.d === today) { last.c = price; last.h = Math.max(last.h ?? price, price); last.l = Math.min(last.l ?? price, price); }
+    else if (historyCache[symbol].source === 'local') { bars.push({ d: today, o: price, h: price, l: price, c: price }); if (bars.length > 180) bars.splice(0, bars.length - 180); }
+    historyCache[symbol].updatedAt = Date.now();
+  }
+
+  function seededRandom(seed) { const x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+  function generateDemoHistory(symbol, basePrice) {
+    const bars = []; let p = basePrice * 0.92; const now = new Date();
+    const symSeed = symbol.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    for (let i = 65; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const r = seededRandom(symSeed * 100 + i + Math.floor(now.getDate() / 2));
+      const o = p, c = Math.max(1, p * (1 + (r - 0.485) * 0.032));
+      bars.push({ d: d.toISOString().slice(0, 10), o: +o.toFixed(2), h: +(Math.max(o, c) * (1 + r * 0.012)).toFixed(2), l: +(Math.min(o, c) * (1 - (1 - r) * 0.012)).toFixed(2), c: +c.toFixed(2) });
+      p = c;
+    }
+    return bars;
+  }
+
+  async function fetchQuoteForSymbol(symbol) {
+    const provider = apiCfg.provider, now = Date.now(), cached = priceCache[symbol];
+    const ttlMs = Math.max(0, Number(apiCfg.cacheTtlSec) || 0) * 1000;
+    if (cached && ttlMs > 0 && (now - cached.timestamp) < ttlMs && provider !== 'demo') return { ...cached, fromCache: true };
+
+    if (provider === 'demo') {
+      const bases = { AAPL: 228.5, MSFT: 428.2, NVDA: 132.4, GOOGL: 186.7, AMZN: 204.3, TSLA: 312.8, SPY: 589.1 };
+      if (!historyCache[symbol] || historyCache[symbol].bars.length < 40) {
+        historyCache[symbol] = { source: 'demo', updatedAt: now, bars: generateDemoHistory(symbol, bases[symbol] || 120) };
+      }
+      const bars = historyCache[symbol].bars, last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
+      const price = Math.max(1, +((cached?.price || last.c) * (1 + (Math.random() - 0.5) * 0.012)).toFixed(2));
+      const q = { symbol, price, prevClose: prev.c, open: last.o, high: Math.max(last.h, price), low: Math.min(last.l, price), change: price - prev.c, changePct: ((price - prev.c) / prev.c) * 100, timestamp: now, source: 'demo' };
+      priceCache[symbol] = q; recordIntradayPoint(symbol, price); return q;
+    }
+
+    if (!apiKey && provider !== 'custom') throw new Error('กรุณาใส่ API Key ในแท็บตั้งค่า API');
+
+    if (provider === 'finnhub') {
+      const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(apiKey)}`);
+      if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`);
+      const d = await res.json();
+      if (!Number.isFinite(d.c) || d.c <= 0) throw new Error(`ไม่พบราคา ${symbol}`);
+      const q = { symbol, price: d.c, prevClose: d.pc || d.c, open: d.o || d.c, high: d.h || d.c, low: d.l || d.c, change: d.d ?? (d.c - (d.pc || d.c)), changePct: d.dp ?? (d.pc ? ((d.c - d.pc) / d.pc) * 100 : 0), timestamp: now, source: 'finnhub' };
+      priceCache[symbol] = q; recordIntradayPoint(symbol, q.price); return q;
+    }
+    if (provider === 'twelvedata') {
+      const res = await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`);
+      const d = await res.json();
+      if (d.status === 'error' || !d.close) throw new Error(d.message || `ไม่พบราคา ${symbol}`);
+      const price = parseFloat(d.close), prevClose = parseFloat(d.previous_close) || price;
+      const q = { symbol, price, prevClose, open: parseFloat(d.open) || price, high: parseFloat(d.high) || price, low: parseFloat(d.low) || price, change: parseFloat(d.change) || (price - prevClose), changePct: parseFloat(d.percent_change) || 0, timestamp: now, source: 'twelvedata' };
+      priceCache[symbol] = q; recordIntradayPoint(symbol, price); return q;
+    }
+    if (provider === 'alphavantage') {
+      const res = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`);
+      const d = await res.json();
+      const g = d['Global Quote'];
+      if (!g || !g['05. price']) throw new Error(d.Note || d.Information || `ไม่พบราคา ${symbol}`);
+      const price = parseFloat(g['05. price']), prevClose = parseFloat(g['08. previous close']) || price;
+      const q = { symbol, price, prevClose, open: parseFloat(g['02. open']) || price, high: parseFloat(g['03. high']) || price, low: parseFloat(g['04. low']) || price, change: parseFloat(g['09. change']) || (price - prevClose), changePct: parseFloat(String(g['10. change percent'] || '0').replace('%','')), timestamp: now, source: 'alphavantage' };
+      priceCache[symbol] = q; recordIntradayPoint(symbol, price); return q;
+    }
+    if (provider === 'custom') {
+      if (!apiCfg.customUrl) throw new Error('กรุณากรอก Custom REST URL');
+      const res = await fetch(apiCfg.customUrl.replaceAll('{SYMBOL}', encodeURIComponent(symbol)).replaceAll('{KEY}', encodeURIComponent(apiKey)));
+      const d = await res.json();
+      const price = Number(d.price ?? d.c ?? d.close ?? d.last);
+      if (!Number.isFinite(price) || price <= 0) throw new Error('Custom API ต้องคืนค่า price/c/close');
+      const prevClose = Number(d.prevClose ?? d.pc ?? d.previous_close ?? price);
+      const q = { symbol, price, prevClose, open: price, high: price, low: price, change: price - prevClose, changePct: prevClose ? ((price - prevClose) / prevClose) * 100 : 0, timestamp: now, source: 'custom' };
+      priceCache[symbol] = q; recordIntradayPoint(symbol, price); return q;
+    }
+    throw new Error('ไม่รู้จักผู้ให้บริการ API');
+  }
+
+  async function fetchNewsForSymbol(symbol) {
+    if (!apiKey || apiCfg.provider !== 'finnhub') throw new Error('การดึงข่าวรองรับ Finnhub API Key');
+    const today = new Date(), from = new Date(today.getTime() - 21 * 86400000).toISOString().slice(0, 10), to = today.toISOString().slice(0, 10);
+    const res = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(symbol)}&from=${from}&to=${to}&token=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const nd = await res.json();
+    if (Array.isArray(nd)) {
+      newsCache[symbol] = { updatedAt: Date.now(), items: nd.slice(0, 5).map(n => ({ headline: n.headline, url: n.url, source: n.source, datetime: n.datetime * 1000 })) };
+      saveNews();
+    }
+  }
+
+  async function fetchAllNews() {
+    if (!apiKey || apiCfg.provider !== 'finnhub') { toast('กรุณาเลือก Finnhub และใส่ API Key ก่อนครับ', true); return; }
+    setStatus('warn', 'กำลังดึงข่าว...');
+    let ok = 0, fail = 0;
+    for (const item of state.watchlist) {
+      try { await fetchNewsForSymbol(item.symbol); ok++; } catch { fail++; }
+      await new Promise(r => setTimeout(r, 200));
+    }
+    render();
+    toast(`ดึงข่าวสำเร็จ ${ok} ตัว${fail ? ` (พลาด ${fail})` : ''}`, fail > 0);
+  }
+
+  async function fetchDailyHistoryAll() {
+    if (apiCfg.provider === 'demo') {
+      for (const item of state.watchlist) historyCache[item.symbol] = { source: 'demo', updatedAt: Date.now(), bars: generateDemoHistory(item.symbol, priceCache[item.symbol]?.price || 150) };
+      saveHistory(); render(); toast('สร้างประวัติจำลองแล้ว'); return;
+    }
+    if (!apiKey) { toast('กรุณาใส่ API Key ก่อน', true); return; }
+    setStatus('warn', 'กำลังดึงประวัติรายวัน...');
+    let ok = 0, fail = 0;
+    for (const item of state.watchlist) {
+      const sym = item.symbol;
+      try {
+        if (apiCfg.provider === 'finnhub') {
+          const to = Math.floor(Date.now() / 1000), from = to - 130 * 86400;
+          const d = await (await fetch(`https://finnhub.io/api/v1/stock/candle?symbol=${encodeURIComponent(sym)}&resolution=D&from=${from}&to=${to}&token=${encodeURIComponent(apiKey)}`)).json();
+          if (d.s !== 'ok' || !Array.isArray(d.c)) throw new Error('no access');
+          historyCache[sym] = { source: 'finnhub', updatedAt: Date.now(), bars: d.t.map((t, i) => ({ d: new Date(t * 1000).toISOString().slice(0, 10), o: d.o[i], h: d.h[i], l: d.l[i], c: d.c[i] })) };
+          ok++;
+        } else if (apiCfg.provider === 'twelvedata') {
+          const d = await (await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=90&apikey=${encodeURIComponent(apiKey)}`)).json();
+          if (!Array.isArray(d.values)) throw new Error('error');
+          historyCache[sym] = { source: 'twelvedata', updatedAt: Date.now(), bars: d.values.slice().reverse().map(v => ({ d: v.datetime, o: +v.open, h: +v.high, l: +v.low, c: +v.close })) };
+          ok++;
+        } else if (apiCfg.provider === 'alphavantage') {
+          const d = await (await fetch(`https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(sym)}&outputsize=compact&apikey=${encodeURIComponent(apiKey)}`)).json();
+          const ts = d['Time Series (Daily)']; if (!ts) throw new Error('error');
+          historyCache[sym] = { source: 'alphavantage', updatedAt: Date.now(), bars: Object.keys(ts).sort().slice(-90).map(dt => ({ d: dt, o: +ts[dt]['1. open'], h: +ts[dt]['2. high'], l: +ts[dt]['3. low'], c: +ts[dt]['4. close'] })) };
+          ok++;
+        }
+      } catch { fail++; }
+    }
+    saveHistory(); render();
+    toast(fail === 0 ? `ดึงประวัติสำเร็จ ${ok} ตัว` : `สำเร็จ ${ok} ตัว, พลาด ${fail} ตัว`, fail > 0);
+  }
+
+  async function refreshAll(forceIgnoreTtl = false) {
+    if (isFetching) return;
+    isFetching = true; setStatus('warn', 'กำลังดึงราคา...');
+    const savedTtl = apiCfg.cacheTtlSec; if (forceIgnoreTtl) apiCfg.cacheTtlSec = 0;
+    let live = 0, cached = 0, err = 0, lastErr = '';
+    for (const item of state.watchlist) {
+      try { const r = await fetchQuoteForSymbol(item.symbol); if (r.fromCache) cached++; else live++; }
+      catch (e) { err++; lastErr = `${item.symbol}: ${e.message}`; }
+    }
+    apiCfg.cacheTtlSec = savedTtl; saveCache(); saveHistory();
+    if (live > 0 || cached > 0) { state.lastUpdated = new Date().toISOString(); saveState(); }
+    isFetching = false; render();
+    if (err === 0) setStatus('ok', `ปกติ (${live} สด, ${cached} แคช)`);
+    else { setStatus('err', `พลาด ${err} ตัว`); toast(lastErr, true); }
+  }
+
+  function startAutoRefresh() {
+    stopAutoRefresh();
+    const sec = Math.max(0, Number(apiCfg.intervalSec) || 0);
+    if (sec <= 0) { toast('ตั้งช่วงเวลาอัตโนมัติ > 0 วิ ก่อนครับ', true); return; }
+    autoRunning = true; nextRunAt = Date.now() + sec * 1000;
+    $('btnToggleAuto').textContent = '⏸ หยุด';
+    autoTimer = setInterval(async () => { await refreshAll(true); nextRunAt = Date.now() + sec * 1000; }, sec * 1000);
+    countdownTimer = setInterval(() => {
+      if (!autoRunning || !nextRunAt) { $('countdown').textContent = 'ปิด'; return; }
+      $('countdown').textContent = `${Math.max(0, Math.ceil((nextRunAt - Date.now()) / 1000))} วิ`;
+    }, 500);
+  }
+  function stopAutoRefresh() {
+    autoRunning = false; nextRunAt = null; clearInterval(autoTimer); clearInterval(countdownTimer);
+    $('btnToggleAuto').textContent = '▶ อัตโนมัติ'; $('countdown').textContent = 'ปิด';
+  }
+
+  function makeSparklineSvg(closes, buyHigh, sellLow, stopLoss, forecast) {
+    if (!closes || closes.length < 2) return '<div class="hint">ยังไม่มีข้อมูลกราฟ</div>';
+    const w = 360, h = 128, pad = 8, hist = closes.slice(-45);
+    const fSteps = forecast ? [forecast.horizons[0], forecast.horizons[1], forecast.horizons[2]] : [];
+    const totalPts = hist.length + fSteps.length;
+    const vals = hist.slice();
+    fSteps.forEach(s => vals.push(s.base, s.bull, s.bear));
+    [buyHigh, sellLow, stopLoss].forEach(v => { if (Number.isFinite(v) && v > 0) vals.push(v); });
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = Math.max(0.01, max - min);
+    const xOf = (i) => pad + (i / Math.max(1, totalPts - 1)) * (w - pad * 2);
+    const yOf = (v) => pad + (1 - (v - min) / span) * (h - pad * 2);
+
+    const histPts = hist.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+    let fSvg = '';
+    if (fSteps.length) {
+      const lastI = hist.length - 1, lastV = hist[lastI];
+      const basePts = [`${xOf(lastI).toFixed(1)},${yOf(lastV).toFixed(1)}`]
+        .concat(fSteps.map((s, k) => `${xOf(hist.length + k).toFixed(1)},${yOf(s.base).toFixed(1)}`)).join(' ');
+      const topPts = [`${xOf(lastI).toFixed(1)},${yOf(lastV).toFixed(1)}`]
+        .concat(fSteps.map((s, k) => `${xOf(hist.length + k).toFixed(1)},${yOf(s.bull).toFixed(1)}`));
+      const botPts = fSteps.slice().reverse().map((s, k) => `${xOf(hist.length + fSteps.length - 1 - k).toFixed(1)},${yOf(s.bear).toFixed(1)}`);
+      const bandPts = topPts.concat(botPts).concat([`${xOf(lastI).toFixed(1)},${yOf(lastV).toFixed(1)}`]).join(' ');
+      fSvg = `<polygon points="${bandPts}" fill="#a371f7" opacity="0.16"/>` +
+             `<polyline fill="none" stroke="#a371f7" stroke-width="1.8" stroke-dasharray="4 3" points="${basePts}"/>`;
+    }
+    const line = (val, color, dash, label) => {
+      if (!Number.isFinite(val) || val < min || val > max) return '';
+      const y = yOf(val).toFixed(1);
+      return `<line x1="${pad}" y1="${y}" x2="${w - pad}" y2="${y}" stroke="${color}" stroke-dasharray="${dash}" stroke-width="1" opacity="0.7"/><text x="${pad + 3}" y="${Math.max(11, y - 3)}" fill="${color}" font-size="9">${label} ${val.toFixed(1)}</text>`;
+    };
+    return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${line(sellLow, '#f85149', '4 3', 'TP')}${line(buyHigh, '#3fb950', '4 3', 'BUY')}${line(stopLoss, '#d29922', '2 2', 'SL')}${fSvg}<polyline fill="none" stroke="#58a6ff" stroke-width="2" points="${histPts}"/></svg>`;
+  }
+
+  function detailHtml(item, a) {
+    const news = newsCache[item.symbol]?.items || [];
+    const fx = fxRate();
+    const p = a.plan;
+    return `
+      <div class="detail-grid">
+        <div class="card-mini">
+          <h4>แผนแบ่งขายทำกำไร (${escapeHtml(item.symbol)})</h4>
+          <div class="plan-alert ${p.actionTone}">${escapeHtml(p.actionText)}</div>
+          ${p.tiers.map(t => `
+            <div class="plan-box ${t.reached ? 'hit' : ''}">
+              <div>
+                <strong>${t.label}</strong> → ขาย <strong>${t.sellPct}%</strong>
+                <span class="subtext">${t.sellShares ? `≈ ${fmtNum(t.sellShares, 2)} หุ้น (${fmtThb(t.sellShares * t.targetPrice * fx, 0)})` : `กำไรเป้า +${t.gainPct}%`}</span>
+              </div>
+              <div style="text-align:right;">
+                <strong class="up">${fmtUsd(t.targetPrice)}</strong>
+                <span class="subtext">${fmtThb(t.targetPrice * fx, 0)}</span>
+              </div>
+            </div>
+          `).join('')}
+          <div class="plan-box ${p.stopHit ? 'stop-hit' : 'stop'}">
+            <div>
+              <strong>จุดขาดทุน (-8%)</strong>
+              <span class="subtext">ป้องกันเงินต้นหลุดกรอบ</span>
+            </div>
+            <div style="text-align:right;">
+              <strong class="down">${p.stopPrice ? fmtUsd(p.stopPrice) : '-'}</strong>
+              <span class="subtext">${p.stopPrice ? fmtThb(p.stopPrice * fx, 0) : ''}</span>
+            </div>
+          </div>
+          <div class="kv"><span>ราคาควรเข้า (Buy Zone)</span><strong class="up">${a.buyZone ? `${fmtUsd(a.buyZone[0])}–${fmtUsd(a.buyZone[1])}` : '-'}</strong></div>
+          <div class="kv"><span>ขนาดไม้ซื้อแนะนำ</span><strong>${a.qtyRec > 0 ? `${fmtNum(a.qtyRec, 2)} หุ้น (${fmtThb(a.allocRecUsd * fx, 0)})` : '-'}</strong></div>
+
+          ${a.dipPlan ? `
+            <h4 style="margin-top:12px;">🛒 ราคาน่าซื้อตอนหุ้นตก (ทยอยช้อน)</h4>
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text);margin-bottom:7px;cursor:pointer;">
+              <input type="checkbox" data-sym="${item.symbol}" data-field="isQuality" ${item.isQuality ? 'checked' : ''} style="min-height:auto;width:16px;height:16px;">
+              ⭐ หุ้นแกร่ง / เงินสดดี / น่าเชื่อถือ (ช้อนตั้งแต่ย่อ -5%)
+            </label>
+            <div class="plan-alert ${a.dipPlan.tone}" style="font-size:11.5px;">${escapeHtml(a.dipPlan.statusText)}</div>
+            ${a.dipPlan.tiers.map(t => `
+              <div class="plan-box ${t.reached ? 'hit' : ''}">
+                <div>
+                  <strong>${t.label}</strong>
+                  <span class="subtext">แนะนำเก็บ ${t.allocPct}% ของงบไม้</span>
+                </div>
+                <div style="text-align:right;">
+                  <strong class="up">${fmtUsd(t.price)}</strong>
+                  <span class="subtext">${fmtThb(t.price * fx, 0)}</span>
+                </div>
+              </div>
+            `).join('')}
+          ` : ''}
+        </div>
+
+        <div class="card-mini">
+          <h4>กรอกราคาที่ซื้อ / ราคาปัจจุบันเอง</h4>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="field"><label>จำนวนหุ้นที่ถือ</label><input type="number" step="0.0001" min="0" data-sym="${item.symbol}" data-field="shares" value="${item.shares || 0}"></div>
+            <div class="field"><label>ราคาที่ซื้อ ($)</label><input type="number" step="0.01" min="0" data-sym="${item.symbol}" data-field="avgCost" value="${item.avgCost || 0}"></div>
+            <div class="field"><label>ราคาปัจจุบันเอง ($)</label><input type="number" step="0.01" min="0" placeholder="เว้นว่าง=ใช้ API" data-sym="${item.symbol}" data-field="manualPrice" value="${item.manualPrice ?? ''}"></div>
+            <div class="field"><label>ทุนเฉลี่ยเป็นเงินไทย</label><input type="text" disabled value="${item.avgCost > 0 ? fmtThb(item.avgCost * fx, 0) + '/หุ้น' : '-'}"></div>
+            <div class="field"><label>เป้าซื้อเอง ($)</label><input type="number" step="0.01" min="0" placeholder="อัตโนมัติ" data-sym="${item.symbol}" data-field="targetBuy" value="${item.targetBuy ?? ''}"></div>
+            <div class="field"><label>เป้าขายเอง ($)</label><input type="number" step="0.01" min="0" placeholder="อัตโนมัติ" data-sym="${item.symbol}" data-field="targetSell" value="${item.targetSell ?? ''}"></div>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label>โน้ตส่วนตัว</label>
+            <textarea data-sym="${item.symbol}" data-field="note" placeholder="จดบันทึกเกี่ยวกับหุ้นตัวนี้...">${escapeHtml(item.note || '')}</textarea>
+          </div>
+        </div>
+
+        <div class="card-mini">
+          <h4>🔮 ทำนายราคาอนาคต &amp; กราฟ <button class="sm" data-action="news" data-sym="${item.symbol}">↻ ดึงข่าว</button></h4>
+          ${makeSparklineSvg(a.closes, a.buyZone?.[1], a.sellZone?.[0], a.stopLoss, a.forecast)}
+          ${a.forecast ? `
+            <div class="hint" style="margin:6px 0;">${escapeHtml(a.forecast.trendLabel)} · คำนวณจาก ${a.forecast.dataCount} แท่ง (ประมาณการเชิงสถิติ ไม่การันตีอนาคต)</div>
+            ${a.forecast.horizons.map(h => `
+              <div class="plan-box">
+                <div><strong>${h.label}</strong><span class="subtext">กรอบ ${fmtUsd(h.bear)} – ${fmtUsd(h.bull)}</span></div>
+                <div style="text-align:right;">
+                  <strong class="${h.basePct >= 0 ? 'up' : 'down'}">${fmtUsd(h.base)} (${fmtPct(h.basePct)})</strong>
+                  <span class="subtext">${fmtThb(h.base * fx, 0)}</span>
+                </div>
+              </div>
+            `).join('')}
+          ` : '<div class="hint">ยังไม่มีข้อมูลเพียงพอสำหรับการทำนาย</div>'}
+          <div class="kv"><span>RSI (14)</span><strong>${a.rsi !== null ? a.rsi.toFixed(1) : '-'}</strong></div>
+          <div class="kv"><span>SMA 20 / 50</span><strong>${a.sma20 ? fmtUsd(a.sma20) : '-'} / ${a.sma50 ? fmtUsd(a.sma50) : '-'}</strong></div>
+          ${news.length
+            ? `<ul class="news-list">${news.map(n => `<li><a href="${escapeHtml(n.url)}" target="_blank" rel="noopener">${escapeHtml(n.headline)}</a><span class="ndate">${escapeHtml(n.source || '')} · ${fmtTime(n.datetime)}</span></li>`).join('')}</ul>`
+            : `<div class="hint">ยังไม่มีข่าว — ใส่ Finnhub API Key แล้วกด “↻ ดึงข่าว”</div>`}
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const fx = fxRate();
+    $('lastUpdated').textContent = fmtTime(state.lastUpdated);
+    $('providerBadge').textContent = apiCfg.provider;
+    const ms = getUsMarketStatus();
+    $('marketBadge').textContent = ms.text;
+    $('marketBadge').className = `badge ${ms.cls}`;
+    const hasDemo = Object.values(priceCache).some(q => q?.source === 'demo');
+    $('demoBanner').style.display = (apiCfg.provider === 'demo' || hasDemo) ? 'flex' : 'none';
+
+    $('fxRate').value = fx;
+
+    let costUsd = 0, valUsd = 0, buys = 0, sells = 0;
+    const analyzed = state.watchlist.map(item => {
+      const a = analyzeStock(item);
+      if (item.shares > 0) { costUsd += item.shares * (item.avgCost || 0); if (a.price) valUsd += item.shares * a.price; }
+      if (a.cls === 'buy' || a.cls === 'acc') buys++;
+      if (a.cls === 'sell' || a.cls === 'trim') sells++;
+      return { item, a, q: priceCache[item.symbol] };
+    });
+
+    const costThb = costUsd * fx, valThb = valUsd * fx, pnlThb = valThb - costThb;
+    const pnlPct = costThb > 0 ? (pnlThb / costThb) * 100 : 0;
+
+    $('kpis').innerHTML = `
+      <div class="kpi"><div class="lbl">มูลค่าหุ้นที่ถืออยู่</div><div class="val">${fmtThb(valThb)}</div><div class="sub">≈ ${fmtUsd(valUsd)}</div></div>
+      <div class="kpi"><div class="lbl">ต้นทุนรวมที่ซื้อ</div><div class="val">${fmtThb(costThb)}</div><div class="sub">≈ ${fmtUsd(costUsd)}</div></div>
+      <div class="kpi"><div class="lbl">กำไร/ขาดทุนรวม</div><div class="val ${pnlThb >= 0 ? 'up' : 'down'}">${pnlThb >= 0 ? '+' : ''}${fmtThb(pnlThb)}</div><div class="sub ${pnlThb >= 0 ? 'up' : 'down'}">${fmtPct(pnlPct)}</div></div>
+      <div class="kpi"><div class="lbl">สัญญาณตอนนี้</div><div class="val"><span class="up">${buys} ซื้อ</span> / <span class="down">${sells} ขาย</span></div><div class="sub">เรท ฿${fx.toFixed(2)}/USD</div></div>
+    `;
+
+    const dRows = [];
+    analyzed.forEach(({ item, a, q }) => {
+      const pvThb = item.shares > 0 && a.price ? item.shares * a.price * fx : 0;
+      const pcThb = item.shares > 0 ? item.shares * (item.avgCost || 0) * fx : 0;
+      const ppThb = pvThb - pcThb, ppPct = pcThb > 0 ? (ppThb / pcThb) * 100 : 0;
+      const exp = expandedSymbols.has(item.symbol);
+      const srcBadge = a.priceSource === 'manual' ? '<span class="badge manual">กรอกเอง</span>' : (a.priceSource ? `<span class="badge cache">${escapeHtml(a.priceSource)}</span>` : '-');
+      dRows.push(`
+        <tr class="stock-row" data-action="detail" data-sym="${item.symbol}" title="คลิกเพื่อดู/ซ่อนรายละเอียด">
+          <td class="left"><span class="sym">${escapeHtml(item.symbol)} ${item.isQuality ? '<span class="badge star">⭐ แกร่ง</span>' : ''} ${exp ? '▾' : '▸'}</span><span class="subtext">${a.barsCount} แท่ง</span></td>
+          <td><strong>${a.price !== null ? fmtUsd(a.price) : '-'}</strong><span class="subtext">${a.price !== null ? fmtThb(a.price * fx, 0) : ''}</span></td>
+          <td>${item.avgCost > 0 ? `${fmtUsd(item.avgCost)}<span class="subtext">${fmtThb(item.avgCost * fx, 0)}</span>` : '-'}</td>
+          <td>${item.shares > 0 ? `${fmtNum(item.shares, 2)} หุ้น<span class="subtext ${ppThb >= 0 ? 'up' : 'down'}">${ppThb >= 0 ? '+' : ''}${fmtThb(ppThb)} (${fmtPct(ppPct)})</span>` : '<span class="subtext">ยังไม่ถือ</span>'}</td>
+          <td><span class="badge ${a.cls}">${a.label}</span></td>
+          <td class="up">${a.buyZone ? `${fmtUsd(a.buyZone[0])}–${fmtUsd(a.buyZone[1])}` : '-'}</td>
+          <td class="down">${a.sellZone ? `${fmtUsd(a.sellZone[0])}–${fmtUsd(a.sellZone[1])}` : '-'}</td>
+          <td class="neutral">${a.stopLoss ? fmtUsd(a.stopLoss) : '-'}</td>
+          <td>${a.forecast ? `<strong class="${a.forecast.horizons[1].basePct >= 0 ? 'up' : 'down'}">${fmtUsd(a.forecast.horizons[1].base)}</strong><span class="subtext">${fmtPct(a.forecast.horizons[1].basePct)}</span>` : '-'}</td>
+          <td>${srcBadge}<span class="subtext">${q && a.priceSource !== 'manual' ? fmtShortTime(q.timestamp) : ''}</span></td>
+          <td>
+            <button class="sm danger" data-action="remove" data-sym="${item.symbol}">ลบ</button>
+          </td>
+        </tr>
+      `);
+      if (exp) dRows.push(`<tr class="detail-row"><td colspan="11">${detailHtml(item, a)}</td></tr>`);
+    });
+    $('watchlistBody').innerHTML = dRows.length ? dRows.join('') : `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px;">ยังไม่มีหุ้นใน Watchlist</td></tr>`;
+
+    $('mobileList').innerHTML = analyzed.length ? analyzed.map(({ item, a }) => {
+      const pvThb = item.shares > 0 && a.price ? item.shares * a.price * fx : 0;
+      const pcThb = item.shares > 0 ? item.shares * (item.avgCost || 0) * fx : 0;
+      const ppThb = pvThb - pcThb, ppPct = pcThb > 0 ? (ppThb / pcThb) * 100 : 0;
+      const exp = expandedSymbols.has(item.symbol);
+      return `
+        <div class="m-card">
+          <div class="m-card-toggle" data-action="detail" data-sym="${item.symbol}">
+            <div class="m-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="sym">${escapeHtml(item.symbol)} ${exp ? '▾' : '▸'}</span>
+                  <span class="badge ${a.cls}">${a.label}</span>
+                  ${item.isQuality ? '<span class="badge star">⭐ แกร่ง</span>' : ''}
+                  ${a.priceSource === 'manual' ? '<span class="badge manual">กรอกเอง</span>' : ''}
+                </div>
+                <span class="subtext">${item.shares > 0 ? `ถือ ${fmtNum(item.shares, 2)} หุ้น · ทุน ${fmtUsd(item.avgCost)}` : 'ยังไม่ถือ'}</span>
+              </div>
+              <div class="m-price">
+                <strong>${a.price !== null ? fmtUsd(a.price) : '-'}</strong>
+                <span class="subtext">${a.price !== null ? fmtThb(a.price * fx, 0) : ''}</span>
+              </div>
+            </div>
+            ${item.shares > 0 ? `<div class="kv"><span>กำไร/ขาดทุน</span><strong class="${ppThb >= 0 ? 'up' : 'down'}">${ppThb >= 0 ? '+' : ''}${fmtThb(ppThb)} (${fmtPct(ppPct)})</strong></div>` : ''}
+            ${a.forecast ? `<div class="kv"><span>คาดการณ์ 30 วัน</span><strong class="${a.forecast.horizons[1].basePct >= 0 ? 'up' : 'down'}">${fmtUsd(a.forecast.horizons[1].base)} (${fmtPct(a.forecast.horizons[1].basePct)})</strong></div>` : ''}
+            <div class="m-zones" style="margin-top:8px;">
+              <div><span class="z-lbl">ราคาควรเข้า</span><span class="z-val up">${a.buyZone ? `${fmtUsd(a.buyZone[0], 1)}–${fmtUsd(a.buyZone[1], 1)}` : '-'}</span></div>
+              <div><span class="z-lbl">ราคาควรขาย</span><span class="z-val down">${a.sellZone ? `${fmtUsd(a.sellZone[0], 1)}–${fmtUsd(a.sellZone[1], 1)}` : '-'}</span></div>
+              <div class="z-sl"><span class="z-lbl">จุดขาดทุน (-8%)</span><span class="z-val neutral">${a.stopLoss ? fmtUsd(a.stopLoss) : '-'}</span></div>
+            </div>
+          </div>
+          <div class="m-foot">
+            <span class="subtext">${exp ? 'แตะที่การ์ดหุ้นเพื่อซ่อน' : 'แตะที่การ์ดหุ้นเพื่อดูรายละเอียด'}</span>
+            <button class="sm danger" data-action="remove" data-sym="${item.symbol}">ลบ</button>
+          </div>
+          ${exp ? detailHtml(item, a) : ''}
+        </div>
+      `;
+    }).join('') : `<div class="panel" style="text-align:center;color:var(--muted);">ยังไม่มีหุ้นใน Watchlist</div>`;
+  }
+
+  function exportJson() {
+    const includeKey = $('chkExportKey')?.checked;
+    const payload = {
+      app: 'us-stock-local-tracker-thb', version: 3, exportedAt: new Date().toISOString(),
+      budget: state.budget, watchlist: state.watchlist,
+      apiConfig: { provider: apiCfg.provider, intervalSec: apiCfg.intervalSec, cacheTtlSec: apiCfg.cacheTtlSec, customUrl: apiCfg.customUrl },
+      priceCache, historyCache, newsCache
+    };
+    if (includeKey && apiKey) payload.apiKey = apiKey;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    a.download = `us-stocks-thb-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+    toast(includeKey && apiKey ? 'ส่งออก JSON พร้อม API Key แล้ว (เก็บไว้ส่วนตัว)' : 'ส่งออก JSON แล้ว (ไม่รวม API Key)');
+  }
+
+  function importJson(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(String(r.result));
+        if (d.budget) {
+          const fx = Number(d.budget.fxThbPerUsd) || state.budget.fxThbPerUsd || 35;
+          state.budget = {
+            totalThb: Number(d.budget.totalThb ?? (d.budget.totalUsd ? d.budget.totalUsd * fx : state.budget.totalThb)),
+            cashThb: Number(d.budget.cashThb ?? (d.budget.cashUsd ? d.budget.cashUsd * fx : state.budget.cashThb)),
+            fxThbPerUsd: fx,
+            riskPct: Number(d.budget.riskPct ?? state.budget.riskPct),
+            maxAllocPct: Number(d.budget.maxAllocPct ?? state.budget.maxAllocPct)
+          };
+        }
+        if (Array.isArray(d.watchlist)) {
+          state.watchlist = d.watchlist.filter(x => x?.symbol).map(x => ({
+            symbol: String(x.symbol).trim().toUpperCase(),
+            shares: +x.shares || 0, avgCost: +x.avgCost || 0,
+            manualPrice: x.manualPrice ? +x.manualPrice : null,
+            targetBuy: x.targetBuy ? +x.targetBuy : null,
+            targetSell: x.targetSell ? +x.targetSell : null,
+            isQuality: Boolean(x.isQuality),
+            note: x.note || ''
+          }));
+        }
+        if (typeof d.apiKey === 'string' && d.apiKey.trim()) {
+          apiKey = d.apiKey.trim();
+          localStorage.setItem(STORAGE.apiKey, apiKey);
+        }
+        if (d.apiConfig) { apiCfg = { ...apiCfg, ...d.apiConfig }; saveApiCfg(); }
+        syncApiInputs();
+        if (d.priceCache) { priceCache = { ...priceCache, ...d.priceCache }; saveCache(); }
+        if (d.historyCache) { historyCache = { ...historyCache, ...d.historyCache }; saveHistory(); }
+        if (d.newsCache) { newsCache = { ...newsCache, ...d.newsCache }; saveNews(); }
+        saveState(); render(); toast(`นำเข้าสำเร็จ (${state.watchlist.length} หุ้น)${d.apiKey ? ' พร้อม API Key' : ''}`);
+      } catch { toast('ไฟล์ JSON ไม่ถูกต้อง', true); }
+    };
+    r.readAsText(file);
+  }
+
+  function syncApiInputs() {
+    $('provider').value = apiCfg.provider;
+    $('apiKey').value = apiKey;
+    $('intervalSec').value = apiCfg.intervalSec;
+    $('cacheTtlSec').value = apiCfg.cacheTtlSec;
+    $('customUrl').value = apiCfg.customUrl || '';
+    $('customUrlRow').style.display = apiCfg.provider === 'custom' ? 'grid' : 'none';
+    const b = $('apiSavedBadge');
+    if (b) b.textContent = apiKey ? '✓ บันทึกไว้แล้ว' : '(ยังไม่ได้ใส่)';
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
+  }
+
+  async function handleContainerClick(e) {
+    const actBtn = e.target.closest('button[data-action]');
+    if (actBtn) {
+      e.stopPropagation();
+      const sym = actBtn.dataset.sym, act = actBtn.dataset.action;
+      if (act === 'remove') { state.watchlist = state.watchlist.filter(x => x.symbol !== sym); expandedSymbols.delete(sym); saveState(); render(); }
+      else if (act === 'news') {
+        try { toast(`กำลังดึงข่าว ${sym}...`); await fetchNewsForSymbol(sym); render(); toast(`อัปเดตข่าว ${sym} แล้ว`); }
+        catch (err) { toast(err.message, true); }
+      }
+      return;
+    }
+    if (e.target.closest('input, textarea, select, a, button')) return;
+    const toggleEl = e.target.closest('[data-action="detail"]');
+    if (!toggleEl) return;
+    const sym = toggleEl.dataset.sym;
+    if (expandedSymbols.has(sym)) expandedSymbols.delete(sym); else expandedSymbols.add(sym);
+    render();
+  }
+
+  function handleContainerChange(e) {
+    const inp = e.target, sym = inp.dataset?.sym, field = inp.dataset?.field;
+    if (!sym || !field) return;
+    const item = state.watchlist.find(x => x.symbol === sym);
+    if (!item) return;
+    if (field === 'isQuality') item.isQuality = Boolean(inp.checked);
+    else if (field === 'note') item.note = inp.value;
+    else if (['manualPrice','targetBuy','targetSell'].includes(field)) item[field] = inp.value === '' ? null : Math.max(0, +inp.value || 0);
+    else item[field] = Math.max(0, +inp.value || 0);
+    saveState(); render();
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    $('provider').addEventListener('change', () => { $('customUrlRow').style.display = $('provider').value === 'custom' ? 'grid' : 'none'; });
+    $('btnToggleKey').addEventListener('click', () => { const i = $('apiKey'); i.type = i.type === 'password' ? 'text' : 'password'; });
+
+    $('btnSaveApi').addEventListener('click', async () => {
+      const prev = apiCfg.provider;
+      apiCfg.provider = $('provider').value;
+      apiCfg.intervalSec = Math.max(0, +$('intervalSec').value || 0);
+      apiCfg.cacheTtlSec = Math.max(0, +$('cacheTtlSec').value || 0);
+      apiCfg.customUrl = $('customUrl').value.trim();
+      apiKey = $('apiKey').value.trim();
+      localStorage.setItem(STORAGE.apiKey, apiKey); saveApiCfg(); syncApiInputs();
+      if (apiCfg.provider !== 'demo' && prev === 'demo') { priceCache = {}; historyCache = {}; saveCache(); saveHistory(); }
+      if (autoRunning) startAutoRefresh();
+      render();
+      if (apiCfg.provider !== 'demo' && (apiKey || apiCfg.provider === 'custom')) { switchTab('tab-watch'); await refreshAll(true); }
+      else toast('บันทึกการตั้งค่าแล้ว');
+    });
+
+    $('btnRefresh').addEventListener('click', () => refreshAll(true));
+    $('btnFetchNews').addEventListener('click', fetchAllNews);
+    $('btnFetchHistory').addEventListener('click', fetchDailyHistoryAll);
+    $('btnToggleAuto').addEventListener('click', () => {
+      if (autoRunning) stopAutoRefresh();
+      else { apiCfg.intervalSec = Math.max(0, +$('intervalSec').value || 0); saveApiCfg(); startAutoRefresh(); }
+    });
+    $('btnClearCache').addEventListener('click', () => {
+      priceCache = {}; historyCache = {}; newsCache = {};
+      saveCache(); saveHistory(); saveNews(); render(); toast('ล้างแคชแล้ว');
+    });
+    $('btnExport').addEventListener('click', exportJson);
+    $('btnImport').addEventListener('click', () => $('importFile').click());
+    $('importFile').addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ''; });
+
+    $('fxRate').addEventListener('change', () => {
+      state.budget.fxThbPerUsd = Math.max(1, +$('fxRate').value || 35);
+      saveState(); render();
+    });
+
+    $('btnAddStock').addEventListener('click', async () => {
+      const sym = $('newSymbol').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+      if (!sym) { toast('กรุณากรอกชื่อย่อหุ้น เช่น AAPL', true); return; }
+      if (state.watchlist.some(x => x.symbol === sym)) { toast(`${sym} มีอยู่แล้ว`, true); return; }
+      const item = {
+        symbol: sym,
+        shares: Math.max(0, +$('newShares').value || 0),
+        avgCost: Math.max(0, +$('newAvgCost').value || 0),
+        manualPrice: $('newManualPrice').value !== '' ? Math.max(0, +$('newManualPrice').value || 0) : null,
+        targetBuy: null, targetSell: null, note: ''
+      };
+      state.watchlist.push(item);
+      ['newSymbol','newShares','newAvgCost','newManualPrice'].forEach(id => $(id).value = '');
+      saveState(); render();
+      if (!item.manualPrice) {
+        try { await fetchQuoteForSymbol(sym); saveCache(); saveHistory(); state.lastUpdated = new Date().toISOString(); saveState(); render(); }
+        catch (e) { toast(`เพิ่ม ${sym} แล้ว แต่ดึงราคาไม่ได้: ${e.message}`, true); }
+      }
+      toast(`เพิ่ม ${sym} แล้ว`);
+    });
+
+    $('watchlistBody').addEventListener('click', handleContainerClick);
+    $('watchlistBody').addEventListener('change', handleContainerChange);
+    $('mobileList').addEventListener('click', handleContainerClick);
+    $('mobileList').addEventListener('change', handleContainerChange);
+  }
+
+  syncApiInputs();
+  bindEvents();
+  render();
+  if (Object.keys(priceCache).length === 0) refreshAll(false);
+})();
+</script>
+</body>
+</html>
